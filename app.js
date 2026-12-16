@@ -149,6 +149,7 @@ async function abrir(id) {
   desenhar();
   atualizarBarra();
   window.scrollTo(0, 0);
+  mostrarBarra();
   history.pushState({ leitor: true }, "", "#musica");
 }
 function voltar() {
@@ -274,6 +275,26 @@ function mudarVel(d) {
 }
 $("#b-vel-menos").onclick = () => mudarVel(-1);
 $("#b-vel-mais").onclick = () => mudarVel(1);
+
+// ------------------------------------------------------------------ barra que se recolhe sozinha
+// Some depois de alguns segundos sem uso, para não cobrir a cifra. Um toque na cifra
+// (fora dos acordes) mostra de novo; outro toque recolhe na hora.
+const barra = $("#barra");
+const ESPERA_BARRA = 4000;
+let timerBarra = 0;
+function agendarOcultar() { clearTimeout(timerBarra); timerBarra = setTimeout(ocultarBarra, ESPERA_BARRA); }
+function mostrarBarra() { barra.classList.remove("oculta"); $("#puxador").hidden = true; agendarOcultar(); }
+function ocultarBarra() {
+  clearTimeout(timerBarra);
+  if ($("#tela-leitor").hidden) return;
+  barra.classList.add("oculta"); $("#puxador").hidden = false;
+}
+for (const ev of ["pointerdown", "click", "keydown"]) barra.addEventListener(ev, agendarOcultar);
+$("#puxador").onclick = mostrarBarra;
+$("#tela-leitor").addEventListener("click", (ev) => {
+  if (ev.target.closest(".barra, .ac, .topo-leitor, button")) return;
+  if (barra.classList.contains("oculta")) mostrarBarra(); else ocultarBarra();
+});
 
 // ------------------------------------------------------------------ tocar e rolar
 let travaTela = null;

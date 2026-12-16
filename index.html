@@ -45,23 +45,26 @@
   <!-- Barra flutuante -->
   <nav id="barra" class="barra">
     <button id="b-tocar" class="redondo" type="button" aria-label="Tocar">▶</button>
-    <div class="grupo" title="Velocidade">
+    <div id="g-vel" class="grupo" title="Velocidade">
       <button id="b-vel-menos" type="button" aria-label="Mais devagar">−</button>
       <span id="b-vel" class="valor">1</span>
       <button id="b-vel-mais" type="button" aria-label="Mais rápido">+</button>
       <span class="rot" id="b-vel-rot">rolagem</span>
     </div>
-    <div class="grupo" title="Tom">
+    <div id="g-tom" class="grupo" title="Tom">
       <button id="b-tom-menos" type="button" aria-label="Descer meio tom">−</button>
       <span id="b-tom" class="valor">C</span>
       <button id="b-tom-mais" type="button" aria-label="Subir meio tom">+</button>
       <span class="rot">tom</span>
     </div>
-    <div class="grupo" title="Tamanho da letra">
+    <div id="g-fonte" class="grupo" title="Tamanho da letra">
       <button id="b-fonte-menos" type="button" aria-label="Letra menor">A−</button>
       <button id="b-fonte-mais" type="button" aria-label="Letra maior">A+</button>
+      <span class="rot">letra</span>
     </div>
   </nav>
+  <!-- aparece quando a barra se recolhe; tocar em qualquer lugar da cifra também traz a barra de volta -->
+  <button id="puxador" class="puxador" type="button" aria-label="Mostrar controles" hidden><span></span></button>
   <audio id="audio" preload="auto"></audio>
 </section>
 

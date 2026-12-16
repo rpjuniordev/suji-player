@@ -1,6 +1,6 @@
 // Service worker do Sūji Player: guarda o app para funcionar sem internet
 // e recebe os arquivos do "Compartilhar → Sūji Player" no Android.
-const VERSAO = "suji-player-v1";
+const VERSAO = "suji-player-v2";
 const ARQUIVOS = ["./", "index.html", "style.css", "app.js", "acordes.js", "banco.js", "zip.js",
   "manifest.webmanifest", "icones/icone-192.png", "icones/icone-512.png", "icones/icone-maskable-512.png"];
 
