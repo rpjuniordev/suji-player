@@ -15,6 +15,10 @@
   color-scheme: dark;
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+/* sem atraso de toque duplo; a pinça é tratada pelo app (muda só a letra) */
+html, body, button { touch-action: manipulation; }
+#tela-leitor { touch-action: pan-x pan-y; }
+.barra, .puxador { touch-action: none; }
 [hidden] { display: none !important; }
 html, body { margin: 0; background: var(--fundo); color: var(--texto); font-family: var(--sans); font-size: 16px; }
 button, input { font: inherit; color: inherit; }
@@ -65,7 +69,7 @@ button, input { font: inherit; color: inherit; }
 .rodape-notas { font-family: var(--sans); color: var(--suave); font-size: 14px; border-top: 1px solid var(--borda); margin-top: 2em; padding-top: 1em; white-space: pre-wrap; }
 
 /* barra flutuante */
-.barra { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 10; display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: rgba(30, 30, 30, 0.96); border: 1px solid var(--borda); border-radius: 18px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55); max-width: calc(100vw - 16px); overflow-x: auto; transition: transform .3s ease, opacity .3s ease; }
+.barra { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 10; display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: rgba(30, 30, 30, 0.96); border: 1px solid var(--borda); border-radius: 18px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55); max-width: calc(100vw - 16px); overflow-x: auto; transition: transform .18s ease-out, opacity .18s ease-out; }
 .barra .grupo { display: flex; align-items: center; gap: 2px; position: relative; padding-bottom: 12px; }
 .barra .grupo button { width: 40px; height: 40px; border-radius: 10px; background: var(--painel2); border: 1px solid var(--borda); font-weight: 600; cursor: pointer; }
 .barra .valor { min-width: 44px; text-align: center; font-family: var(--mono); font-weight: 700; color: var(--acorde); }

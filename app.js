@@ -260,10 +260,37 @@ function mudarTom(d) {
 }
 $("#b-tom-menos").onclick = () => mudarTom(-1);
 $("#b-tom-mais").onclick = () => mudarTom(1);
-function mudarFonte(d) {
-  prefs.fonte = Math.min(40, Math.max(12, prefs.fonte + d)); guardarPrefs();
-  document.documentElement.style.setProperty("--tam", `${prefs.fonte}px`);
+const FONTE_MIN = 12, FONTE_MAX = 48;
+// Muda o tamanho da letra mantendo no mesmo lugar o trecho que está no meio da tela.
+function aplicarFonte(tam) {
+  tam = Math.min(FONTE_MAX, Math.max(FONTE_MIN, Math.round(tam)));
+  if (tam === prefs.fonte) return;
+  const alt = document.body.scrollHeight || 1, meio = window.scrollY + window.innerHeight / 2;
+  prefs.fonte = tam;
+  document.documentElement.style.setProperty("--tam", `${tam}px`);
+  window.scrollTo(0, Math.max(0, meio / alt * document.body.scrollHeight - window.innerHeight / 2));
 }
+function mudarFonte(d) { aplicarFonte(prefs.fonte + d); guardarPrefs(); }
+
+// Pinça com dois dedos na cifra: aumenta ou diminui só a letra (a tela e a barra não mudam de tamanho).
+const pinca = { dist0: 0, fonte0: 0, pedido: 0 };
+const distancia = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+const leitor = $("#tela-leitor");
+leitor.addEventListener("touchstart", (ev) => {
+  if (ev.touches.length === 2) { pinca.dist0 = distancia(ev.touches) || 1; pinca.fonte0 = prefs.fonte; }
+}, { passive: true });
+leitor.addEventListener("touchmove", (ev) => {
+  if (ev.touches.length !== 2 || !pinca.dist0) return;
+  ev.preventDefault();                       // impede o zoom do navegador
+  const alvo = pinca.fonte0 * distancia(ev.touches) / pinca.dist0;
+  cancelAnimationFrame(pinca.pedido);
+  pinca.pedido = requestAnimationFrame(() => aplicarFonte(alvo));
+}, { passive: false });
+leitor.addEventListener("touchend", (ev) => {
+  if (pinca.dist0 && ev.touches.length < 2) { pinca.dist0 = 0; guardarPrefs(); est.maoAte = performance.now() + 1500; }
+});
+// Safari/iPad: gestos próprios de zoom
+for (const ev of ["gesturestart", "gesturechange"]) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
 $("#b-fonte-menos").onclick = () => mudarFonte(-2);
 $("#b-fonte-mais").onclick = () => mudarFonte(2);
 function mudarVel(d) {
@@ -291,8 +318,17 @@ function ocultarBarra() {
 }
 for (const ev of ["pointerdown", "click", "keydown"]) barra.addEventListener(ev, agendarOcultar);
 $("#puxador").onclick = mostrarBarra;
-$("#tela-leitor").addEventListener("click", (ev) => {
-  if (ev.target.closest(".barra, .ac, .topo-leitor, button")) return;
+// Toque curto na cifra (sem arrastar e sem pinça) mostra/recolhe a barra na hora, sem esperar o "click".
+const toque = { x: 0, y: 0, t: 0, id: null, multi: false };
+$("#tela-leitor").addEventListener("pointerdown", (ev) => {
+  if (!ev.isPrimary) { toque.multi = true; return; }
+  Object.assign(toque, { x: ev.clientX, y: ev.clientY, t: performance.now(), id: ev.pointerId, multi: false });
+});
+$("#tela-leitor").addEventListener("pointerup", (ev) => {
+  if (ev.pointerId !== toque.id || toque.multi) return;
+  toque.id = null;
+  if (performance.now() - toque.t > 500 || Math.hypot(ev.clientX - toque.x, ev.clientY - toque.y) > 12) return;
+  if (ev.target.closest(".barra, .ac, .topo-leitor, button, .puxador")) return;
   if (barra.classList.contains("oculta")) mostrarBarra(); else ocultarBarra();
 });
 
