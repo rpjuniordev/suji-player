@@ -344,7 +344,7 @@ function tocar() {
   est.tocando = true;
   if (est.musica?.audio) audio.play().catch(() => { est.tocando = false; atualizarBarra(); });
   manterTelaAcesa(true);
-  ultimoQuadro = 0;
+  ultimoQuadro = 0; rol.pos = null; rol.alvo = null;
   atualizarBarra();
 }
 function pausar() {
@@ -357,43 +357,82 @@ $("#b-tocar").onclick = () => (est.tocando ? pausar() : tocar());
 audio.onended = pausar;
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && est.tocando) manterTelaAcesa(true); });
 
-// Se a pessoa rolar com o dedo, a rolagem automática espera um pouco antes de seguir.
-for (const ev of ["touchstart", "wheel"]) window.addEventListener(ev, () => (est.maoAte = performance.now() + 3500), { passive: true });
+// Dedo na cifra: enquanto a pessoa arrasta (e um pouco depois), a rolagem automática espera.
+// Toques na barra e toques rápidos (mostrar/recolher a barra) não contam como "mão na tela".
+const dedo = { naTela: false, x: 0, y: 0 };
+const ESPERA_MAO = 3000;
+window.addEventListener("touchstart", (ev) => {
+  if (ev.target.closest?.(".barra, .puxador, .folha-acorde")) return;
+  dedo.naTela = true; dedo.x = ev.touches[0].clientX; dedo.y = ev.touches[0].clientY;
+}, { passive: true });
+window.addEventListener("touchmove", (ev) => {
+  if (!dedo.naTela) return;
+  const t = ev.touches[0];
+  if (Math.hypot(t.clientX - dedo.x, t.clientY - dedo.y) > 10) est.maoAte = performance.now() + ESPERA_MAO;
+}, { passive: true });
+for (const ev of ["touchend", "touchcancel"]) window.addEventListener(ev, (e) => { if (!e.touches.length) dedo.naTela = false; }, { passive: true });
+window.addEventListener("wheel", () => (est.maoAte = performance.now() + ESPERA_MAO), { passive: true });
+const maoNaTela = (agora) => dedo.naTela || agora < est.maoAte;
 
-let ultimoQuadro = 0, resto = 0;
+// A rolagem é feita pelo próprio Player, quadro a quadro, guardando a posição com casas
+// decimais. Assim ela anda igual em qualquer celular (alguns Android "perdem" passos
+// pequenos de rolagem e a página ficava parada).
+const rol = { pos: null, alvo: null };
+const fimDaPagina = () => Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+function irPara(y) { rol.pos = Math.min(fimDaPagina(), Math.max(0, y)); window.scrollTo(0, rol.pos); }
+
+let ultimoQuadro = 0;
 function quadro(agora) {
+  const dt = ultimoQuadro ? Math.min(0.1, (agora - ultimoQuadro) / 1000) : 0;
+  ultimoQuadro = agora;
   if (est.tocando && est.musica && !$("#tela-leitor").hidden) {
-    if (est.musica.audio) seguirAudio();
-    else if (agora > est.maoAte) {
-      // rolagem sem áudio: velocidade 1 a 10 (pixels por segundo crescem devagar)
-      const dt = ultimoQuadro ? Math.min(0.1, (agora - ultimoQuadro) / 1000) : 0;
-      resto += dt * (6 + prefs.rolagem * prefs.rolagem * 2.2);
-      const passo = Math.floor(resto);
-      if (passo) { window.scrollBy(0, passo); resto -= passo; }
-      if (window.innerHeight + window.scrollY >= document.body.scrollHeight - 2) pausar();
+    if (maoNaTela(agora)) rol.pos = null; // a pessoa está rolando: depois continua de onde ela deixou
+    else {
+      if (rol.pos === null || Math.abs(rol.pos - window.scrollY) > 40) rol.pos = window.scrollY;
+      if (est.musica.audio) {
+        // com áudio: desliza até a linha que está tocando (fica a 30% do alto da tela)
+        if (rol.alvo !== null) {
+          const falta = rol.alvo - rol.pos;
+          if (Math.abs(falta) < 1) { irPara(rol.alvo); rol.alvo = null; }
+          else irPara(rol.pos + falta * Math.min(1, dt * 5));
+        }
+      } else {
+        // sem áudio: velocidade 1 a 10 (pixels por segundo crescem devagar)
+        irPara(rol.pos + dt * (6 + prefs.rolagem * prefs.rolagem * 2.2));
+        if (rol.pos >= fimDaPagina() - 1) pausar();
+      }
     }
   }
-  ultimoQuadro = agora;
+  if (est.musica?.audio && !$("#tela-leitor").hidden) seguirAudio(agora);
   requestAnimationFrame(quadro);
 }
 requestAnimationFrame(quadro);
 
-function seguirAudio() {
+// Início de uma linha: o tempo dela ou, se faltar, o do primeiro acorde.
+function inicioDaLinha(ln) {
+  if (typeof ln.inicio === "number") return ln.inicio;
+  const ts = (ln.acordes || []).map((a) => a.inicio).filter((t) => typeof t === "number");
+  return ts.length ? Math.min(...ts) : undefined;
+}
+
+function seguirAudio(agora) {
   const t = audio.currentTime;
   const ls = est.musica.cifra.linhas;
   let atual = -1;
-  for (let i = 0; i < ls.length; i++) if (ls[i].inicio !== undefined && ls[i].inicio - 0.6 <= t) atual = i;
+  for (let i = 0; i < ls.length; i++) { const ini = inicioDaLinha(ls[i]); if (ini !== undefined && ini - 0.6 <= t) atual = i; }
   if (atual !== est.linhaAtual) {
     document.querySelector(".linha.atual")?.classList.remove("atual");
     est.linhaAtual = atual;
-    const d = document.querySelector(`.linha[data-i="${atual}"]`);
-    if (d) {
-      d.classList.add("atual");
-      if (performance.now() > est.maoAte) {
-        const y = d.getBoundingClientRect().top + window.scrollY - window.innerHeight * 0.3;
-        window.scrollTo({ top: Math.max(0, y), behavior: "smooth" });
-      }
-    }
+    document.querySelector(`.linha[data-i="${atual}"]`)?.classList.add("atual");
+    if (est.tocando) rol.alvo = null; // recalcula o destino abaixo
+  }
+  // Mantém a linha atual à vista: na troca de linha e também depois que a pessoa
+  // solta o dedo (volta sozinho para onde a música está).
+  const d = document.querySelector(`.linha[data-i="${est.linhaAtual}"]`);
+  if (d && est.tocando && !maoNaTela(agora) && rol.alvo === null) {
+    const r = d.getBoundingClientRect();
+    const destino = Math.min(fimDaPagina(), Math.max(0, r.top + window.scrollY - window.innerHeight * 0.3));
+    if (Math.abs(destino - window.scrollY) > 4) rol.alvo = destino;
   }
   // acorde que está soando
   let chave = null;
