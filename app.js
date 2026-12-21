@@ -150,10 +150,12 @@ async function abrir(id) {
   atualizarBarra();
   window.scrollTo(0, 0);
   mostrarBarra();
+  manterTelaAcesa(true);
   history.pushState({ leitor: true }, "", "#musica");
 }
 function voltar() {
   pausar();
+  manterTelaAcesa(false);
   $("#tela-leitor").hidden = true; $("#tela-lista").hidden = false;
   est.musica = null;
   carregarLista();
@@ -333,29 +335,49 @@ $("#tela-leitor").addEventListener("pointerup", (ev) => {
 });
 
 // ------------------------------------------------------------------ tocar e rolar
-let travaTela = null;
+// Tela acesa: enquanto uma cifra está aberta o celular não apaga a tela sozinho
+// (tocando ou não). Usa a trava de tela do navegador; se ele não tiver ou recusar,
+// toca em loop um vídeo preto mudo e minúsculo, que também impede a tela de apagar.
+let travaTela = null, telaAcesa = false;
+const videoTela = Object.assign(document.createElement("video"), { src: "tela-acesa.mp4", muted: true, loop: true, playsInline: true });
+videoTela.setAttribute("playsinline", ""); videoTela.setAttribute("muted", "");
+videoTela.style.cssText = "position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;bottom:0;left:0";
+document.body.append(videoTela);
 async function manterTelaAcesa(sim) {
-  try {
-    if (sim && "wakeLock" in navigator) travaTela = await navigator.wakeLock.request("screen");
-    else if (!sim && travaTela) { await travaTela.release(); travaTela = null; }
-  } catch { /* sem suporte: tudo bem */ }
+  telaAcesa = sim;
+  if (!sim) {
+    videoTela.pause();
+    const t = travaTela; travaTela = null;
+    try { await t?.release(); } catch { /* já solta */ }
+    return;
+  }
+  if (document.visibilityState !== "visible") return;
+  if (!travaTela && "wakeLock" in navigator) {
+    try {
+      travaTela = await navigator.wakeLock.request("screen");
+      // o sistema pode soltar a trava (ex.: economia de bateria): pede de novo
+      travaTela.addEventListener("release", () => { travaTela = null; if (telaAcesa) setTimeout(() => telaAcesa && manterTelaAcesa(true), 1000); });
+    } catch { travaTela = null; }
+  }
+  if (travaTela) videoTela.pause();
+  else videoTela.play().catch(() => { /* espera o próximo toque */ });
 }
+// Alguns celulares só deixam o vídeo tocar depois de um toque: tenta de novo a cada toque.
+document.addEventListener("pointerdown", () => { if (telaAcesa && !travaTela && videoTela.paused) manterTelaAcesa(true); }, true);
 function tocar() {
   est.tocando = true;
   if (est.musica?.audio) audio.play().catch(() => { est.tocando = false; atualizarBarra(); });
-  manterTelaAcesa(true);
   ultimoQuadro = 0; rol.pos = null; rol.alvo = null;
   atualizarBarra();
 }
 function pausar() {
   est.tocando = false;
   audio.pause();
-  manterTelaAcesa(false);
   atualizarBarra();
 }
 $("#b-tocar").onclick = () => (est.tocando ? pausar() : tocar());
 audio.onended = pausar;
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && est.tocando) manterTelaAcesa(true); });
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && telaAcesa) manterTelaAcesa(true); });
 
 // Dedo na cifra: enquanto a pessoa arrasta (e um pouco depois), a rolagem automática espera.
 // Toques na barra e toques rápidos (mostrar/recolher a barra) não contam como "mão na tela".
