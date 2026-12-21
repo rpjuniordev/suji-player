@@ -1,8 +1,8 @@
 // Service worker do Sūji Player: guarda o app para funcionar sem internet
 // e recebe os arquivos do "Compartilhar → Sūji Player" no Android.
-const VERSAO = "suji-player-v4";
+const VERSAO = "suji-player-v5";
 const ARQUIVOS = ["./", "index.html", "style.css", "app.js", "acordes.js", "banco.js", "zip.js",
-  "manifest.webmanifest", "icones/icone-192.png", "icones/icone-512.png", "icones/icone-maskable-512.png"];
+  "manifest.webmanifest", "tela-acesa.mp4", "icones/icone-192.png", "icones/icone-512.png", "icones/icone-maskable-512.png"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(VERSAO).then((c) => c.addAll(ARQUIVOS)).then(() => self.skipWaiting()));
