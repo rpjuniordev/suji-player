@@ -165,16 +165,23 @@ window.addEventListener("popstate", () => { if (!$("#tela-leitor").hidden) volta
 
 const cifraP = () => est.musica.cifra.preferencias || {};
 function deslocamento() { return (cifraP().transposicao || 0) + est.deslocTom - (cifraP().capo || 0); }
+// ♯ ou ♭ ao transpor: vale a escolha feita no Editor ("Todos em ♯/♭"); sem ela, decide pelo tom.
+function comBemol(ref) {
+  const g = cifraP().grafia;
+  return g ? g === "b" : A.usaBemol(ref);
+}
 function tomNaTela() {
   const tom = est.musica.cifra.metadados?.tom || "";
   const d = (cifraP().transposicao || 0) + est.deslocTom;
-  return tom ? A.transpor(tom, d, A.usaBemol(tom)) : "";
+  return tom ? A.transpor(tom, d, comBemol(tom)) : "";
 }
-function exibir(nome) {
+function exibir(ac) {
+  const nome = ac.nome;
   const d = deslocamento();
   if (!d) return nome;
-  const tom = tomNaTela();
-  return A.transpor(nome, d, tom ? A.usaBemol(tom) : A.usaBemol(nome));
+  // Acorde trocado sozinho no Editor: só vale no mesmo tom em que foi escolhido.
+  if (ac.grafia && !est.deslocTom) return A.transpor(nome, d, ac.grafia === "b");
+  return A.transpor(nome, d, comBemol(tomNaTela() || nome));
 }
 
 /** Uma linha de letra vira "blocos" (palavra + acordes em cima), para quebrar bem em tela estreita. */
@@ -187,7 +194,7 @@ function blocosDaLinha(ln) {
   (ln.acordes || []).forEach((a, k) => {
     let w = palavras.length - 1;
     for (let i = 0; i < palavras.length; i++) if ((a.pos || 0) < palavras[i].ini + palavras[i].txt.length) { w = i; break; }
-    palavras[w].acordes.push({ k, off: Math.max(0, (a.pos || 0) - palavras[w].ini), nome: exibir(a.nome) });
+    palavras[w].acordes.push({ k, off: Math.max(0, (a.pos || 0) - palavras[w].ini), nome: exibir(a) });
   });
   return palavras;
 }
@@ -201,7 +208,7 @@ function desenhar() {
     div.dataset.i = i;
     if (ln.tipo === "instrumental") {
       const fila = el("div", "ac-linha");
-      ln.acordes.forEach((a, k) => fila.append(spanAcorde(exibir(a.nome), i, k)));
+      ln.acordes.forEach((a, k) => fila.append(spanAcorde(exibir(a), i, k)));
       div.append(fila);
     } else {
       for (const p of blocosDaLinha(ln)) {
